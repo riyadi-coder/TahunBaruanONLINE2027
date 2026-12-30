@@ -1,7 +1,7 @@
 {
   // Pengaturan Cloudflare. Yang perlu kamu isi hanya dua nilai di "vars".
   "$schema": "https://developers.cloudflare.com/schemas/wrangler.json",
-  "name": "nunggu-2027",
+  "name": "tahunbaruanonline2027",
   "main": "src/worker.js",
   "compatibility_date": "2026-10-01",
   "vars": {
