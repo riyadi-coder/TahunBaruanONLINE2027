@@ -71,9 +71,9 @@ Buka **Authentication > URL Configuration**:
 - [ ] Tambah teman lalu Ajak mabar berhasil
 - [ ] Tahan L dan bicara, lawan di dekatmu mendengar
 
-## 8. Suara untuk jaringan yang ketat (TURN)
+## 8. TURN untuk suara (opsional)
 
-Tanpa ini, sebagian pemain (sering di data seluler) berhenti di "Menyambungkan..." waktu ngobrol suara.
+Tidak wajib. Pemain yang jaringannya ketat sudah otomatis memakai server game. TURN hanya berguna kalau obrolan suara sangat ramai sampai menghabiskan kuota Cloudflare.
 
 1. Di Cloudflare, buka **Realtime > TURN Server**, lalu buat TURN key. Salin **key ID** dan **secret**-nya; secret hanya tampil sekali.
 2. Buka Worker game > **Settings > Variables and Secrets**. Tambahkan dua nilai, keduanya bertipe **Secret**:

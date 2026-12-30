@@ -73,7 +73,7 @@
     minta(m) { return new Promise((ok, no) => { if (!this.siap) { no(new Error('belum tersambung')); return; } const i = ++this.urut, T = setTimeout(() => { this.tunggu.delete(i); no(new Error('server tidak menjawab')); }, 8000); this.tunggu.set(i, { ok, no, T }); this.lempar({ ...m, i }); }); }
     async sambung() {
       const { data } = await this.sb.auth.getSession(); if (!this.aktif) return; if (!data.session) { this.ulang(); return; }
-      const ws = this.ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'); ws.onopen = () => ws.send(JSON.stringify({ a: 'halo', token: data.session.access_token })); ws.onmessage = e => { if (this.ws === ws) this.terima(JSON.parse(e.data)); };
+      const ws = this.ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'); ws.binaryType = 'arraybuffer'; ws.onopen = () => ws.send(JSON.stringify({ a: 'halo', token: data.session.access_token })); ws.onmessage = e => { if (this.ws !== ws) return; if (typeof e.data === 'string') this.terima(JSON.parse(e.data)); else if (this.suaraMasuk) this.suaraMasuk(e.data); };
       ws.onclose = e => {
         if (this.ws !== ws) return; const pernah = this.siap; this.siap = false; clearInterval(this.jam); for (const p of this.tunggu.values()) { clearTimeout(p.T); p.no(new Error('sambungan terputus')); } this.tunggu.clear(); if (!this.aktif) return; this.h.koneksi(false); if (pernah) for (const s of this.sub) if (/^meja\/[^/]+\/./.test(s[0])) for (const d of [...s[1]]) d.f(null);
         if (e.code === 4003) { this.dilarang = true; this.aktif = false; this.h.gagal(); return; } if (e.code === 4004) { this.aktif = false; this.h.berhenti('Akunmu dibuka di tab atau perangkat lain. Muat ulang halaman ini untuk main di sini.'); return; } if (e.code === 4006) this.h.berhenti('Server sedang penuh. Mencoba lagi...'); this.ulang();
@@ -89,7 +89,7 @@
       this.kabar = performance.now();
       const h = this.h;
       switch (m.a) {
-        case 'halo': { this.siap = true; this.coba = 0; this.selisih = m.s - Date.now(); let r = new URLSearchParams(location.search).get('ruang'); try { r = r || sessionStorage.getItem('ntb.ruang'); } catch (e) { /* diblokir */ } this.lempar({ a: 'masuk', ruang: this.ruang || r || undefined, s: this.s }); if (this.blokir) this.lempar({ a: 'blokir', d: this.blokir }); for (const j of this.sub.keys()) this.lempar({ a: 'dengar', j }); for (const j of this.putus) this.lempar({ a: 'putus', j }); const ping = () => this.lempar({ a: 'ping', t: Date.now() }); ping(); this.jam = setInterval(ping, 25000); return; }
+        case 'halo': { this.siap = true; this.sambunganKe = (this.sambunganKe || 0) + 1; this.pendengar = 0; this.coba = 0; this.selisih = m.s - Date.now(); let r = new URLSearchParams(location.search).get('ruang'); try { r = r || sessionStorage.getItem('ntb.ruang'); } catch (e) { /* diblokir */ } this.lempar({ a: 'masuk', ruang: this.ruang || r || undefined, s: this.s }); if (this.blokir) this.lempar({ a: 'blokir', d: this.blokir }); for (const j of this.sub.keys()) this.lempar({ a: 'dengar', j }); for (const j of this.putus) this.lempar({ a: 'putus', j }); const ping = () => this.lempar({ a: 'ping', t: Date.now() }); ping(); this.jam = setInterval(ping, 25000); return; }
         case 'pong': { const rtt = Date.now() - m.t; if (rtt < 3000) this.selisih = m.s + rtt / 2 - Date.now(); return; }
         case 'ruang': { if (this.ruang !== m.r) this.kenal = null; this.ruang = m.r; if (this.pindahOk) { this.pindahOk(m.r); this.pindahOk = null; } h.ruang(m.r); for (const id of [...this.orang.keys()]) if (!m.P[id]) { this.orang.delete(id); h.hilang(id); } for (const id in m.P) { this.orang.set(id, m.P[id]); h.pemain(id, m.P[id]); } for (const c of m.C) this.riwayat(c); h.koneksi(true); if (m.F) h.fitur({ f: 'awal', ...m.F }); this.lempar({ a: 'k', d: this.s }); if (this.masukOk) { this.masukOk(); this.masukOk = null; } return; }
         case 'p': this.orang.set(m.id, m.s); h.pemain(m.id, m.s); return;
@@ -101,11 +101,15 @@
         case 'ok': case 'no': { const p = this.tunggu.get(m.i); if (p) { this.tunggu.delete(m.i); clearTimeout(p.T); if (m.a === 'ok') p.ok(m.v); else p.no(new Error(m.v)); } return; }
         case 'colek': if (this.tetap.has(m.apa)) this.muatTetap(m.apa).catch(() => {}); return;
         case 'turun': h.turun(); return;
+        case 'pendengar': this.pendengar = m.n; if (this.saatPendengar) this.saatPendengar(m.n); return;
         case 'f': h.fitur(m.m); return;
         case 'chatGagal': h.chatGagal(); return;
       }
     }
     /* berapa orang di ruang itu; -1 = belum ada */
+    /* suara lewat server: siapa yang ingin didengar, dan paket suara sendiri */
+    lewat(d) { this.lempar({ a: 'lewat', d }); }
+    kirimSuara(b) { if (this.ws && this.ws.readyState === 1 && this.siap && this.ws.bufferedAmount < 20000) this.ws.send(b); }
     /* server perantara suara; null = belum dipasang */
     ice() { return this.minta({ a: 'ice' }); }
     cekRuang(r) { return this.minta({ a: 'cek', ruang: r }); }

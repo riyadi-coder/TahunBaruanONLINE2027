@@ -139,6 +139,7 @@ h2{font-size:32px;line-height:1.15;font-weight:700}
 #bJenis{display:flex;align-items:center;gap:6px}#bJenis canvas{width:24px;height:24px;margin:-2px 0}
 #undangan{position:fixed;left:50%;top:calc(var(--papan-bawah,100px) + 66px);transform:translateX(-50%);display:grid;gap:10px;z-index:8}
 #undangan .kartu,.kartu-orang{pointer-events:auto}
+#undangan .kartu{position:relative;padding-bottom:13px}.waktu-undangan{position:absolute;left:0;bottom:0;height:5px;width:100%;background:var(--merah);transform-origin:left;animation:habis 10s linear forwards}@keyframes habis{to{transform:scaleX(0)}}
 .kartu-orang{position:absolute;z-index:6;max-width:420px}
 .wajah{width:78px;height:72px;flex:none}
 .baris-tombol{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}

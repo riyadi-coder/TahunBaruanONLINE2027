@@ -2,7 +2,7 @@
    Di mode lokal, bot ikut bisa dijadikan teman supaya semua alur dapat dites sendirian. */
 (function () {
   const U = NTB.util, E = NTB.E, UI = () => NTB.ui;
-  let net, db, aku, h, lepas = [], pantau = {}, teman = {}, minta = {}, terkirim = {}, daring = {}, lihatUndangan = {}, panel, hasilCari = null, kartu = null, tunda = [];
+  let net, db, aku, h, lepas = [], pantau = {}, teman = {}, minta = {}, terkirim = {}, daring = {}, lihatUndangan = {}, panel, hasilCari = null, kartu = null, tunda = [], undangT = {}, diamkan = {}; const kartuUndang = new Map();
   /* ID pendek 6 huruf yang selalu sama untuk satu akun */
   const kode = uid => { let a = 2166136261, s = ''; for (const c of uid) a = Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0; for (let i = 0; i < 6; i++) { s += 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[a % 32]; a = Math.imul(a ^ (a >>> 15), 2246822519) >>> 0; } return s; };
   const kunciNama = n => n.toLowerCase().trim();
@@ -11,7 +11,7 @@
   const nanti = (f, ms) => tunda.push(setTimeout(f, ms));
 
   function mulai(ctx) {
-    ({ net, aku, h } = ctx); db = net.db; lepas = []; pantau = {}; teman = {}; minta = {}; terkirim = {}; daring = {}; lihatUndangan = {}; const saya = aku.id;
+    ({ net, aku, h } = ctx); db = net.db; lepas = []; pantau = {}; teman = {}; minta = {}; terkirim = {}; daring = {}; lihatUndangan = {}; undangT = {}; diamkan = {}; const saya = aku.id;
     const gagal = e => console.warn('Fitur teman gagal dimuat.', e);
     umumkan(); hadir(); if (net.jenis === 'lokal') { const i = setInterval(hadir, 3000); lepas.push(() => clearInterval(i)); }
     lepas.push(db.dengar('teman/' + saya, v => { teman = v || {}; pantauStatus(); if (Object.keys(teman).length) NTB.misi.catat('teman', 1); segar(); }, gagal));
@@ -47,11 +47,21 @@
   /* ---------- undangan mabar ---------- */
   async function undang(uid, nama, meja, game) {
     if (game !== 'ronda' && bot(uid)) { UI().toast(nama + ' (bot) sedang menuju meja...'); nanti(() => NTB.mabar.tambahBot(bot(uid)), 1100); return; }
-    try { await db.ubah({ [`undangan/${uid}/${aku.id}`]: { nama: aku.nama, meja, game, t: net.waktu() } }); UI().toast('Undangan dikirim ke ' + nama + '.'); } catch (e) { console.warn(e); UI().toast('Undangan belum terkirim. Coba lagi.'); }
+    const sisa = Math.ceil(((undangT[uid] || 0) + JEDA_UNDANG - Date.now()) / 1000); if (sisa > 0) { UI().toast(`${nama} baru saja diundang. Coba lagi ${sisa} detik lagi.`); return; } undangT[uid] = Date.now();
+    try { await db.ubah({ [`undangan/${uid}/${aku.id}`]: { nama: aku.nama, meja, game, t: net.waktu() } }); UI().toast('Undangan dikirim ke ' + nama + '.'); } catch (e) { console.warn(e); if (!/sering/.test(e.message)) delete undangT[uid]; UI().toast(/sering/.test(e.message) ? `${nama} baru saja diundang. Tunggu sebentar.` : 'Undangan belum terkirim. Coba lagi.'); }
   }
+  /* Satu pengirim satu kartu, paling banyak dua kartu, hilang sendiri setelah 10 detik. Ajakan ulang mengganti isi kartunya tanpa menambah waktu.
+     Ajakan dari orang yang sama tidak muncul dulu selama 10 detik kalau didiamkan, atau 30 detik kalau ditolak. */
+  const LAMA_UNDANG = 10000, JEDA_UNDANG = 10000;
+  function tutupUndangan(dari) { const q = kartuUndang.get(dari); if (!q) return; clearTimeout(q.jam); q.el.remove(); kartuUndang.delete(dari); }
+  const tutupSemuaUndangan = () => [...kartuUndang.keys()].forEach(tutupUndangan);
   function tampilUndangan(dari, u) {
-    const g = NTB.mabar.nama(u.game), k = E('div.kartu.undangan', { role: 'alert' }, E('div', null, E('b', null, U.bersihTeks(u.nama, 14)), u.game === 'ronda' ? ` mengajakmu ke Pos Ronda ${String(u.meja).slice(6).toUpperCase()}` : ' mengajakmu main ' + g), E('button.btn.merah', { klik: () => { k.remove(); if (u.game === 'ronda' && /^ronda-[a-z0-9]{4}$/.test(u.meja)) { NTB.ronda.masuk(u.meja.slice(6)); return; } if (typeof u.meja === 'string' && /^meja\/[a-z0-9-]{1,20}\/[a-z0-9]{1,12}$/.test(u.meja)) h.gabung(u.meja); } }, 'Ikut'), E('button.btn', { klik: () => k.remove() }, 'Nanti'));
-    document.getElementById('undangan').append(k); NTB.audio.menang(); nanti(() => k.remove(), 25000); db.ubah({ [`undangan/${aku.id}/${dari}`]: null }).catch(() => {});
+    db.ubah({ [`undangan/${aku.id}/${dari}`]: null }).catch(() => {}); if (NTB.mabar.bermain() || Date.now() < (diamkan[dari] || 0) || u.meja === h.ruang()) return;
+    const lama = kartuUndang.get(dari); if (!lama && kartuUndang.size >= 2) return; const sudah = jeda => { diamkan[dari] = Date.now() + jeda; tutupUndangan(dari); }, ikut = () => {
+      tutupSemuaUndangan(); if (u.game === 'ronda' && /^ronda-[a-z0-9]{4}$/.test(u.meja)) { NTB.ronda.masuk(u.meja.slice(6)); return; } if (typeof u.meja === 'string' && /^meja\/[a-z0-9-]{1,20}\/[a-z0-9]{1,12}$/.test(u.meja)) h.gabung(u.meja);
+    };
+    const el = E('div.kartu.undangan', { role: 'alert' }, E('div', null, E('b', null, NTB.saring(U.bersihTeks(u.nama, 14)) || 'Tamu'), u.game === 'ronda' ? ` mengajakmu ke Pos Ronda ${String(u.meja).slice(6).toUpperCase()}` : ' mengajakmu main ' + NTB.mabar.nama(u.game)), E('button.btn.merah', { klik: ikut }, 'Ikut'), E('button.btn', { klik: () => sudah(30000) }, 'Nanti'), E('i.waktu-undangan'));
+    const mulaiT = lama ? lama.t : Date.now(), sisa = Math.max(500, LAMA_UNDANG - (Date.now() - mulaiT)); el.lastChild.style.animationDelay = -(LAMA_UNDANG - sisa) + 'ms'; if (lama) { clearTimeout(lama.jam); lama.el.replaceWith(el); } else { document.getElementById('undangan').append(el); NTB.audio.menang(); } kartuUndang.set(dari, { el, t: mulaiT, jam: setTimeout(() => sudah(10000), sisa) });
   }
   /* ---------- tampilan ---------- */
   function segar() { const n = Object.keys(minta).length, l = document.getElementById('lTeman'); l.hidden = !n; l.textContent = n; if (panel && panel.terbuka()) isi(); NTB.mabar.segar(); }
@@ -75,8 +85,8 @@
   }
   function tutupKartu() { if (kartu) { kartu.remove(); kartu = null; } }
   NTB.teman = {
-    mulai, umumkan: () => db && umumkan(), hadir: () => aku && hadir(), kode, daftar, undang, profil, tutupKartu, putus(id) { if (teman[id]) hapus(id); if (minta[id]) tolak(id); },
-    berhenti() { lepas.forEach(f => f()); Object.values(pantau).forEach(f => f()); tunda.forEach(clearTimeout); tunda = []; pantau = {}; hasilCari = null; tutupKartu(); if (panel) panel.tutup(); document.getElementById('undangan').replaceChildren(); if (db && aku) { db.ubah({ ['online/' + aku.id]: null }).catch(() => {}); } aku = null; },
+    mulai, umumkan: () => db && umumkan(), hadir: () => aku && hadir(), kode, daftar, undang, profil, tutupKartu, tutupSemuaUndangan, putus(id) { tutupUndangan(id); if (teman[id]) hapus(id); if (minta[id]) tolak(id); },
+    berhenti() { lepas.forEach(f => f()); Object.values(pantau).forEach(f => f()); tunda.forEach(clearTimeout); tunda = []; pantau = {}; hasilCari = null; tutupKartu(); if (panel) panel.tutup(); tutupSemuaUndangan(); if (db && aku) { db.ubah({ ['online/' + aku.id]: null }).catch(() => {}); } aku = null; },
     buka() { panel = panel || NTB.panel('Teman', { id: 'mTeman', lebar: 680 }); isi(); panel.buka(); }
   };
 })();

@@ -102,7 +102,8 @@ Satu fitur satu berkas, didaftarkan lewat `NTB.fitur.pasang` di `inti.js`. Penje
 - Suara dikirim langsung antar-browser (WebRTC). Server hanya dipakai untuk saling menemukan.
 - Volume penuh sampai jarak 70, hilang di jarak 280 (lebar plaza 960). Teman semeja mabar selalu terdengar penuh. Semua angka ada di `suara` dalam `js/config.js`.
 - Mikrofon hanya jalan di HTTPS atau http://localhost.
-- **TURN:** sebagian jaringan, terutama data seluler dan kantor, tidak bisa tersambung langsung. Server meminta sandi sementara ke Cloudflare Realtime TURN kalau `TURN_KEY_ID` dan `TURN_KEY_API_TOKEN` sudah dipasang sebagai Secret (langkah 8 di `PANDUAN-ONLINE.md`). Tanpa itu, pemain di jaringan tersebut tidak tersambung suaranya.
+- **Jaringan ketat:** kalau dua pemain tidak bisa tersambung langsung dalam 5 detik, suaranya otomatis dioper lewat server game (`js/suara-server.js`). Tidak perlu layanan tambahan. Satu orang yang bicara terus selama satu jam lewat jalur ini memakai sekitar 1.800 dari 100.000 permintaan gratis per hari.
+- **TURN (opsional):** kalau `TURN_KEY_ID` dan `TURN_KEY_API_TOKEN` dipasang sebagai Secret, jalur Cloudflare TURN dicoba lebih dulu (langkah 8 di `PANDUAN-ONLINE.md`).
 - **Alamat IP:** pada sambungan langsung, alamat IP pemain bisa terlihat oleh pemain lain yang tersambung. Setelah punya TURN, isi `hanyaRelay: true` untuk menyembunyikannya.
 
 ## Suasana waktu
@@ -151,6 +152,7 @@ public/
   js/mabar.js           meja, bot, hasil; permainannya di js/mabar/
   js/musik-lokal.js     musik dari perangkat pemain
   js/suara-dekat.js     obrolan suara berdasarkan jarak
+  js/suara-server.js    cadangan suara lewat server game
   js/aman.js            bisukan, blokir, lapor
   js/filter.js          daftar kata kasar
   js/minigames/daftar.js, tangkap.js, terompet.js, kejar.js

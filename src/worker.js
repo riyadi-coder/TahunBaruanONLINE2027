@@ -40,8 +40,8 @@ export class Dunia {
 
   async fetch() {
     if (this.sambungan.size >= MAKS_TOTAL + 50) return new Response('Server penuh', { status: 503 });
-    const [klien, ws] = Object.values(new WebSocketPair()); ws.accept();
-    const o = { ws, uid: null, ruang: null, s: null, dengar: new Set(), putus: new Set(), blokir: new Set(), kuota: 60, kuotaT: Date.now(), hidup: Date.now(), kejadianT: 0, chatT: 0 }; this.sambungan.add(o);
+    const [klien, ws] = Object.values(new WebSocketPair()); try { ws.binaryType = 'arraybuffer'; } catch (e) { /* bawaannya sudah begitu */ } ws.accept();
+    const o = { ws, uid: null, ruang: null, s: null, dengar: new Set(), putus: new Set(), blokir: new Set(), lewat: new Set(), suaraK: 15, suaraT: 0, kuota: 60, kuotaT: Date.now(), hidup: Date.now(), kejadianT: 0, chatT: 0 }; this.sambungan.add(o);
     ws.addEventListener('message', e => { this.terima(o, e.data).catch(x => { console.error(x); }); }); const pergi = () => this.lepas(o); ws.addEventListener('close', pergi); ws.addEventListener('error', pergi);
     if (!this.jam) this.jam = setInterval(() => this.periksa(), 15000);
     return new Response(null, { status: 101, webSocket: klien });
@@ -51,7 +51,7 @@ export class Dunia {
   periksa() { const t = Date.now(); for (const o of [...this.sambungan]) if (t - o.hidup > (o.uid ? 70000 : 12000)) this.tutup(o, 4000, 'diam'); if (!this.sambungan.size) { clearInterval(this.jam); this.jam = null; } }
 
   async terima(o, data) {
-    const t = Date.now(); o.hidup = t; if (typeof data !== 'string' || data.length > 20000) return this.tutup(o, 4002, 'pesan tidak sah');
+    const t = Date.now(); o.hidup = t; if (data instanceof ArrayBuffer) return this.suara(o, data, t); if (typeof data !== 'string' || data.length > 20000) return this.tutup(o, 4002, 'pesan tidak sah');
     o.kuota = Math.min(60, o.kuota + (t - o.kuotaT) / 1000 * 25); o.kuotaT = t; if (--o.kuota < 0) { if (o.kuota < -200) this.tutup(o, 4002, 'terlalu cepat'); return; }
     let m; try { m = JSON.parse(data); } catch (e) { return; } if (!objek(m)) return;
     if (m.a === 'ping') return this.kirim(o, { a: 'pong', t: m.t, s: t });
@@ -65,16 +65,30 @@ export class Dunia {
       case 'turunkan': { const q = this.orang.get(m.id); if (!q || !q.s || q.ruang !== o.ruang || !q.s.ikut || q.s.ikut.slice(2) !== o.uid) return; delete q.s.ikut; this.kirim(q, { a: 'turun' }); return this.siar(o.ruang, { a: 'k', id: q.uid, d: { ikut: null } }, q); }
       case 'f': { const R = this.ruang.get(o.ruang); if (R && o.s) R.fitur.terima(o.uid, o.s.nama, m.m, t, R.anggota.size, o.s.x); return; }
       case 'e': return this.kejadian(o, m.e, t);
-      case 'ubah': { if (!objek(m.u) || Object.keys(m.u).length > 12) return balas(false, 'tidak sah'); for (const j in m.u) if (!this.boleh(o, j, m.u[j])) return balas(false, 'ditolak'); this.tulis(m.u); return balas(true); }
+      case 'ubah': { if (!objek(m.u) || Object.keys(m.u).length > 12) return balas(false, 'tidak sah'); for (const j in m.u) {
+        if (!this.boleh(o, j, m.u[j])) return balas(false, 'ditolak'); if (!j.startsWith('undangan/') || m.u[j] === null) continue;   // ajakan ke orang yang sama paling cepat tiap 8 detik
+        const U = o.undang ||= new Map(), ke = j.split('/')[1]; if (t - (U.get(ke) || 0) < 8000) return balas(false, 'terlalu sering'); if (U.size > 200) U.clear(); U.set(ke, t);
+      } this.tulis(m.u); return balas(true); }
       case 'klaim': { const ada = teks(m.j, 120) && this.ambil(m.j) != null; if (ada || !teks(m.j, 120) || m.v == null || !this.boleh(o, m.j, m.v, true)) return balas(true, false); this.tulis({ [m.j]: m.v }); return balas(true, true); }
       case 'baca': return teks(m.j, 120) && this.bolehBaca(o, m.j) ? balas(true, this.ambil(m.j)) : balas(false, 'ditolak');
       case 'dengar': { if (!teks(m.j, 120) || !this.bolehBaca(o, m.j) || o.dengar.size > 150) return balas(false, 'ditolak'); o.dengar.add(m.j); if (!this.pendengar.has(m.j)) this.pendengar.set(m.j, new Set()); this.pendengar.get(m.j).add(o); return this.kirim(o, { a: 'v', j: m.j, v: this.ambil(m.j) }); }
+      case 'lewat': { if (!Array.isArray(m.d) || t - (o.lewatT || 0) < 300) return; o.lewatT = t; const lama = o.lewat; o.lewat = new Set(m.d.filter(x => teks(x, 64) && x !== o.uid).slice(0, 8)); for (const id of new Set([...lama, ...o.lewat])) if (lama.has(id) !== o.lewat.has(id)) this.kabarPendengar(this.orang.get(id)); return; }
       case 'henti': return this.henti(o, m.j);
       case 'putus': if (teks(m.j, 120) && o.putus.size < 12 && this.boleh(o, m.j, null)) o.putus.add(m.j); return;
       case 'batal': o.putus.delete(m.j); return;
-      case 'blokir': if (Array.isArray(m.d)) o.blokir = new Set(m.d.filter(x => teks(x, 64)).slice(0, 500)); return;
+      case 'blokir': if (Array.isArray(m.d)) { o.blokir = new Set(m.d.filter(x => teks(x, 64)).slice(0, 500)); this.kabarPendengar(o); for (const id of o.lewat) this.kabarPendengar(this.orang.get(id)); } return;
       case 'colek': { const q = this.orang.get(m.ke); if (q && !q.blokir.has(o.uid) && ['teman', 'permintaan'].includes(m.apa)) this.kirim(q, { a: 'colek', apa: m.apa }); return; }
     }
+  }
+  /* ---------- suara lewat server ----------
+     Dipakai kalau sambungan langsung antar-pemain diblokir jaringan. Pendengar menyebut siapa yang ingin didengar, dan pembicara hanya mengirim
+     selama ada pendengarnya. Hanya sampai ke orang seruang yang berdekatan atau semeja, dan tidak saling memblokir. */
+  pendengarnya(o) { const R = o && this.ruang.get(o.ruang); return R ? [...R.anggota].filter(q => q !== o && q.s && q.s.sv && q.lewat.has(o.uid) && !q.blokir.has(o.uid) && !o.blokir.has(q.uid)) : []; }
+  kabarPendengar(o) { if (!o || !o.uid) return; const n = this.pendengarnya(o).length; if (n !== (o.pendengarN || 0)) { o.pendengarN = n; this.kirim(o, { a: 'pendengar', n }); } }
+  semeja(a, b) { const M = this.pohon.meja || {}; for (const g in M) for (const k in M[g]) { const U = Object.values(M[g][k].kursi || {}).map(q => q.uid); if (U.includes(a) && U.includes(b)) return true; } return false; }
+  suara(o, data, t) {
+    if (!o.uid || !o.s || !(o.s.sv >= 2) || data.byteLength < 6 || data.byteLength > 1000) return; o.suaraK = Math.min(15, o.suaraK + (t - o.suaraT) / 1000 * 12); o.suaraT = t; if (o.suaraK < 1) return; o.suaraK--; const b = new Uint8Array(data); if (b[0] !== 1) return; let paket = null;
+    for (const q of this.pendengarnya(o)) { if (Math.abs(q.s.x - o.s.x) > 400 && !this.semeja(o.uid, q.uid)) continue; if (!paket) { const id = new TextEncoder().encode(o.uid); paket = new Uint8Array(1 + id.length + b.length); paket[0] = id.length; paket.set(id, 1); paket.set(b, 1 + id.length); } try { q.ws.send(paket); } catch (e) { /* sudah tertutup */ } }
   }
   /* Server perantara suara (TURN) dari Cloudflare Realtime, untuk pemain yang jaringannya memblokir sambungan langsung.
      Kuncinya disimpan sebagai Secret di Cloudflare (TURN_KEY_ID dan TURN_KEY_API_TOKEN). Pemain hanya menerima sandi sementara. */
@@ -118,7 +132,7 @@ export class Dunia {
     if (k.teks) { const r = o.ruang, R = this.ruang.get(r), c = { k: t.toString(36) + Math.random().toString(36).slice(2, 6), uid: o.uid, nama: o.s.nama, teks: k.teks, t }; R.chat.push(c); if (R.chat.length > 50) R.chat.shift(); this.siar(o.ruang, { a: 'c', c }); if (!R.simpan && !privat(r)) R.simpan = setTimeout(() => { R.simpan = null; this.ctx.storage.put('chat:' + r, R.chat).catch(() => {}); }, 4000); }
   }
   tinggal(o, segera) {
-    const r = o.ruang, R = this.ruang.get(r); o.ruang = null; if (!R) return; R.anggota.delete(o); this.siar(r, { a: 'x', id: o.uid }); R.fitur.pergi(o.uid, segera);
+    const r = o.ruang, R = this.ruang.get(r); o.ruang = null; if (!R) return; R.anggota.delete(o); this.siar(r, { a: 'x', id: o.uid }); R.fitur.pergi(o.uid, segera); const L = [...o.lewat]; o.lewat.clear(); for (const id of L) this.kabarPendengar(this.orang.get(id)); if (o.pendengarN) { o.pendengarN = 0; this.kirim(o, { a: 'pendengar', n: 0 }); }
     if (privat(r) && !R.anggota.size) { clearTimeout(R.hapus); R.hapus = setTimeout(() => { if (!R.anggota.size && this.ruang.get(r) === R) this.ruang.delete(r); }, 60000); }
   }
   lepas(o) {
