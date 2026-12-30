@@ -29,7 +29,7 @@ Hanya ini yang perlu diubah di kode. Keduanya memang boleh terlihat publik.
 
 ## 3. GitHub: unggah kode
 
-1. Buat repo baru di https://github.com/new, misalnya `nunggu-2027`. Boleh **Private**. Jangan centang "Add a README".
+1. Buat repo baru di https://github.com/new, misalnya `TahunBaruanONLINE2027`. Boleh **Private**. Jangan centang "Add a README".
 2. Di halaman repo, klik **uploading an existing file**.
 3. Buka folder `nunggu-2027`, pilih **semua isinya**, seret ke halaman itu, lalu klik **Commit changes**.
 
@@ -38,9 +38,9 @@ Pastikan `wrangler.jsonc` terlihat langsung di halaman depan repo, bukan di dala
 ## 4. Cloudflare: tayangkan
 
 1. Buka https://dash.cloudflare.com, lalu **Workers & Pages > Create application**. Klik **Get started** di sebelah **Import a repository**, hubungkan GitHub, lalu pilih repo tadi.
-2. Nama Worker harus **`nunggu-2027`**, sama dengan `name` di `wrangler.jsonc`.
+2. Nama Worker harus **`tahunbaruanonline2027`**, sama dengan `name` di `wrangler.jsonc`.
 3. **Build command** kosongkan. **Deploy command** biarkan `npx wrangler deploy`.
-4. Klik **Deploy**, lalu tunggu selesai. Kamu mendapat alamat seperti `https://nunggu-2027.NAMAMU.workers.dev`.
+4. Klik **Deploy**, lalu tunggu selesai. Kamu mendapat alamat seperti `https://tahunbaruanonline2027.NAMAMU.workers.dev`.
 
 Buka alamat itu dan masuk sebagai tamu. Kalau tulisan "1 orang di plaza-1" muncul, server sudah jalan.
 
@@ -48,8 +48,8 @@ Buka alamat itu dan masuk sebagai tamu. Kalau tulisan "1 orang di plaza-1" muncu
 
 Buka **Authentication > URL Configuration**:
 
-- **Site URL**: `https://nunggu-2027.NAMAMU.workers.dev`
-- **Redirect URLs**: tambahkan `https://nunggu-2027.NAMAMU.workers.dev/**`
+- **Site URL**: `https://tahunbaruanonline2027.NAMAMU.workers.dev`
+- **Redirect URLs**: tambahkan `https://tahunbaruanonline2027.NAMAMU.workers.dev/**`
 
 ## 6. Google: aktifkan login
 
@@ -71,6 +71,18 @@ Buka **Authentication > URL Configuration**:
 - [ ] Tambah teman lalu Ajak mabar berhasil
 - [ ] Tahan L dan bicara, lawan di dekatmu mendengar
 
+## 8. Suara untuk jaringan yang ketat (TURN)
+
+Tanpa ini, sebagian pemain (sering di data seluler) berhenti di "Menyambungkan..." waktu ngobrol suara.
+
+1. Di Cloudflare, buka **Realtime > TURN Server**, lalu buat TURN key. Salin **key ID** dan **secret**-nya; secret hanya tampil sekali.
+2. Buka Worker game > **Settings > Variables and Secrets**. Tambahkan dua nilai, keduanya bertipe **Secret**:
+   - `TURN_KEY_ID`
+   - `TURN_KEY_API_TOKEN`
+3. Klik **Deploy**, lalu semua pemain memuat ulang halaman.
+
+Jangan menaruh secret ini di GitHub. Gratis sampai 1.000 GB per bulan.
+
 ## Kalau ada masalah
 
 | Gejala | Periksa |
@@ -83,7 +95,7 @@ Buka **Authentication > URL Configuration**:
 | Tamu gagal masuk | Anonymous belum aktif, atau batas per IP tercapai (langkah 1.4) |
 | Build gagal, `wrangler.jsonc` tidak ketemu | File terunggah di dalam subfolder. Isi **Root directory** di pengaturan build |
 
-Log server ada di Cloudflare: Worker `nunggu-2027` > **Logs**.
+Log server ada di Cloudflare: Worker `tahunbaruanonline2027` > **Logs**.
 
 ## Mengubah game setelah tayang
 

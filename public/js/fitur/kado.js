@@ -13,8 +13,8 @@
   /* ---------- banner kecil dan jadwal ---------- */
   const $ = id => document.getElementById(id), E = NTB.E, WIB = 7 * 3600e3, dua = v => String(v).padStart(2, '0'), pukul = T => dua(Math.floor((T + WIB) / 3600e3) % 24) + '.00'; let tampil = '', panel = null;
   function banner(T) {
-    const sisa = Math.ceil((3600e3 - T % 3600e3) / 1000), jalan = acara ? Math.max(0, Math.ceil((R0.LAMA_KADO - (T - acara.mulai)) / 1000)) : 0, s = acara ? `HUJAN KADO! ${jalan} detik` : `Hujan Kado ${pukul(T + 3600e3)} WIB`, k = acara ? '' : sisa > 300 ? Math.ceil(sisa / 60) + ' menit lagi' : dua(Math.floor(sisa / 60)) + ':' + dua(sisa % 60); if (s + k === tampil) return; tampil = s + k;
-    const b = $('jadwalKado'); if (!b.firstChild) b.append(gambarKado('petasan'), E('span'), E('b')); b.children[1].textContent = s; b.children[2].textContent = k; b.children[2].hidden = !k; b.classList.toggle('ramai', !!acara); b.classList.toggle('dekat', !acara && sisa <= 300);
+    const sisa = Math.ceil((3600e3 - T % 3600e3) / 1000), dekat = !acara && sisa <= 300, jam = pukul(T + 3600e3), k = acara ? Math.max(0, Math.ceil((R0.LAMA_KADO - (T - acara.mulai)) / 1000)) + ' dtk' : dekat ? dua(Math.floor(sisa / 60)) + ':' + dua(sisa % 60) : Math.ceil(sisa / 60) + ' mnt lagi', s = acara ? 'Hujan Kado!' : `Hujan Kado ${jam}`; if (s + k === tampil) return; tampil = s + k;
+    const b = $('jadwalKado'); if (!b.firstChild) b.append(gambarKado('petasan'), E('span'), E('b')); b.children[1].textContent = NTB.hp() ? (acara || dekat ? '' : jam) : s; b.children[2].textContent = NTB.hp() && !acara && !dekat ? '' : k; b.setAttribute('aria-label', `${s}, ${k}. Lihat jadwal`); b.classList.toggle('ramai', !!acara); b.classList.toggle('dekat', dekat);
   }
   function jadwal() {
     panel = panel || NTB.panel('Jadwal Hujan Kado', { id: 'mJadwal', lebar: 560 }); const T = ctx.kini(), kini = Math.floor((T + WIB) / 3600e3) % 24, brt = (kini + 1) % 24;

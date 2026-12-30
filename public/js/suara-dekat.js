@@ -4,27 +4,32 @@
    Mikrofon hanya mengirim suara selama tombol ditahan. */
 (function () {
   const U = NTB.util, E = NTB.E, A = NTB.audio, C = NTB.config.suara, $ = id => document.getElementById(id);
-  let net, db, aku, h, sv = 0, mik = null, lepas = null, jam = null, panel, tahan = false, coba = {}, tesJalan = false; const kawan = new Map();
+  let net, db, aku, h, sv = 0, mik = null, lepas = null, jam = null, panel, tahan = false, coba = {}, tesJalan = false, turn = null, turnT = -1e15, turnMinta = null; const kawan = new Map();
   const vol = d => Math.pow(U.clamp(1 - (d - C.jarakPenuh) / (C.jarakHabis - C.jarakPenuh), 0, 1), 1.4);
   const jarak = p => NTB.mabar.rekan().includes(p.id) ? 0 : Math.hypot(p.x - aku.x, (p.d - aku.d) * 40);
   const boleh = id => !NTB.aman.diblokir(id), sesiBaru = () => Math.random().toString(36).slice(2, 10);
   const kirim = (ke, isi) => db.ubah({ [`sinyal/${ke}/${aku.id}`]: { ...isi, t: net.waktu() } }).catch(e => console.warn('Sinyal suara gagal.', e));
 
   /* ---------- sambungan ---------- */
+  /* sandi server perantara (TURN) berlaku beberapa jam, jadi diperbarui kalau sudah lama */
+  function siapTurn() {
+    if (!net || !net.ice || Date.now() - turnT < (turn ? 2 * 3600e3 : 30000)) return Promise.resolve(); if (turnMinta) return turnMinta;
+    turnMinta = net.ice().then(v => { turn = Array.isArray(v) && v.length ? v : null; }).catch(e => console.warn('Server perantara suara belum bisa diminta.', e.message)).finally(() => { turnT = Date.now(); turnMinta = null; }); return Promise.race([turnMinta, new Promise(ok => setTimeout(ok, 4000))]);
+  }
   function buat(id, sesi) {
-    putus(id); const pc = new RTCPeerConnection({ iceServers: C.ice, iceTransportPolicy: C.hanyaRelay ? 'relay' : 'all' }), el = new Audio(); el.autoplay = true; el.volume = 0;
+    putus(id); const pc = new RTCPeerConnection({ iceServers: [...C.ice, ...(turn || [])], iceTransportPolicy: C.hanyaRelay ? 'relay' : 'all' }), el = new Audio(); el.autoplay = true; el.volume = 0;
     const k = { pc, el, sesi, t0: Date.now(), kirimT: null }; pc.ontrack = e => { el.srcObject = e.streams[0] || new MediaStream([e.track]); el.play().catch(() => {}); };
     pc.onconnectionstatechange = () => { if (kawan.get(id) !== k) return; if (pc.connectionState === 'connected') { coba[id] = null; batasi(k); } if (pc.connectionState === 'failed') gagal(id); segar(); }; kawan.set(id, k); return k;
   }
   function gagal(id) { const c = coba[id] || { n: 0 }; coba[id] = { n: c.n + 1, t: Date.now() }; putus(id); }
   function putus(id) { const k = kawan.get(id); if (!k) return; kawan.delete(id); k.pc.onconnectionstatechange = k.pc.ontrack = null; k.pc.close(); k.el.pause(); k.el.srcObject = null; }
   function batasi(k) { try { const p = k.kirimT.sender.getParameters(); if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = 28000; k.kirimT.sender.setParameters(p).catch(() => {}); } } catch (e) { /* browser lama */ } }
-  /* menunggu daftar alamat jaringan lengkap, paling lama 2 detik, supaya cukup satu pesan per arah */
-  const lengkap = pc => pc.iceGatheringState === 'complete' ? Promise.resolve() : new Promise(ok => { const s = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', s); ok(); } }; pc.addEventListener('icegatheringstatechange', s); setTimeout(ok, 2000); });
+  /* menunggu daftar alamat jaringan lengkap, paling lama 2 sampai 3,5 detik, supaya cukup satu pesan per arah */
+  const lengkap = pc => pc.iceGatheringState === 'complete' ? Promise.resolve() : new Promise(ok => { const s = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', s); ok(); } }; pc.addEventListener('icegatheringstatechange', s); setTimeout(ok, turn ? 3500 : 2000); });
   const hemat = d => ({ type: d.type, sdp: d.sdp.replace(/useinbandfec=1(?!;usedtx)/g, 'useinbandfec=1;usedtx=1') });   // saat diam nyaris tidak memakai data
   const track = () => mik ? mik.getAudioTracks()[0] : null;
   async function tawarkan(id) {
-    const k = buat(id, sesiBaru()); try { k.kirimT = k.pc.addTransceiver('audio', { direction: 'sendrecv' }); if (track()) await k.kirimT.sender.replaceTrack(track()); await k.pc.setLocalDescription(hemat(await k.pc.createOffer())); await lengkap(k.pc); if (kawan.get(id) === k) kirim(id, { j: 'tawar', sesi: k.sesi, sdp: k.pc.localDescription.sdp }); } catch (e) { console.warn(e); gagal(id); }
+    const k = buat(id, sesiBaru()); siapTurn(); try { k.kirimT = k.pc.addTransceiver('audio', { direction: 'sendrecv' }); if (track()) await k.kirimT.sender.replaceTrack(track()); await k.pc.setLocalDescription(hemat(await k.pc.createOffer())); await lengkap(k.pc); if (kawan.get(id) === k) kirim(id, { j: 'tawar', sesi: k.sesi, sdp: k.pc.localDescription.sdp }); } catch (e) { console.warn(e); gagal(id); }
   }
   async function terima(dari, m) {
     if (!sv || !boleh(dari) || typeof m.sdp !== 'string' || net.waktu() - m.t > 20000) return;
@@ -58,7 +63,7 @@
   }
   function lepasMik() { bicara(false); if (mik) mik.getTracks().forEach(t => { t.onended = null; t.stop(); }); mik = null; for (const k of kawan.values()) if (k.kirimT) k.kirimT.sender.replaceTrack(null).catch(() => {}); if (sv > 1) ganti(1); }
   async function ikut(denganMik) {
-    if (!window.RTCPeerConnection) { NTB.ui.toast('Browser ini belum mendukung obrolan suara.'); return; } if (denganMik && !mik && !(await ambilMik())) return; if (!aku) return; A.siap();
+    if (!window.RTCPeerConnection) { NTB.ui.toast('Browser ini belum mendukung obrolan suara.'); return; } if (denganMik && !mik && !(await ambilMik())) return; if (!aku) return; A.siap(); await siapTurn(); if (!aku) return;
     if (!lepas) { db.saatPutus('sinyal/' + aku.id); lepas = db.dengar('sinyal/' + aku.id, v => { for (const d in v || {}) { const m = v[d]; db.ubah({ [`sinyal/${aku.id}/${d}`]: null }).catch(() => {}); terima(d, m); } }, e => { console.warn('Suara gagal dimuat.', e); NTB.ui.toast('Suara belum bisa dipakai. Coba lagi sebentar.'); keluar(); }); jam = setInterval(atur, 500); }
     for (const k of kawan.values()) if (k.kirimT && track()) k.kirimT.sender.replaceTrack(track()).catch(() => {}); ganti(mik ? 2 : 1); atur(); NTB.ui.toast(mik ? NTB.hp() ? 'Suara aktif. Tahan tombol hijau untuk bicara.' : 'Suara aktif. Tahan L untuk bicara.' : 'Kamu mendengarkan pemain di dekatmu.');
   }

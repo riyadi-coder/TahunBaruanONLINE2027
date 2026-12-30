@@ -60,6 +60,7 @@ export class Dunia {
     switch (m.a) {
       case 'masuk': return this.masuk(o, m, t);
       case 'cek': { if (t - (o.cekT || 0) < 500 || !teks(m.ruang, 20)) return balas(false, 'terlalu cepat'); o.cekT = t; const R = this.ruang.get(m.ruang); return balas(true, R ? R.anggota.size : -1); }
+      case 'ice': { if (t - (o.iceT || -1e9) < 5000) return balas(false, 'terlalu cepat'); o.iceT = t; return balas(true, await this.turn(t)); }
       case 'k': { if (!o.ruang) return; const d = saringKeadaan(m.d); if (d.ikut && !this.bolehIkut(o, d.ikut)) { delete d.ikut; this.kirim(o, { a: 'turun' }); } if (!Object.keys(d).length) return; for (const k in d) if (d[k] === null) delete o.s[k]; else o.s[k] = d[k]; return this.siar(o.ruang, { a: 'k', id: o.uid, d }, o); }
       case 'turunkan': { const q = this.orang.get(m.id); if (!q || !q.s || q.ruang !== o.ruang || !q.s.ikut || q.s.ikut.slice(2) !== o.uid) return; delete q.s.ikut; this.kirim(q, { a: 'turun' }); return this.siar(o.ruang, { a: 'k', id: q.uid, d: { ikut: null } }, q); }
       case 'f': { const R = this.ruang.get(o.ruang); if (R && o.s) R.fitur.terima(o.uid, o.s.nama, m.m, t, R.anggota.size, o.s.x); return; }
@@ -74,6 +75,19 @@ export class Dunia {
       case 'blokir': if (Array.isArray(m.d)) o.blokir = new Set(m.d.filter(x => teks(x, 64)).slice(0, 500)); return;
       case 'colek': { const q = this.orang.get(m.ke); if (q && !q.blokir.has(o.uid) && ['teman', 'permintaan'].includes(m.apa)) this.kirim(q, { a: 'colek', apa: m.apa }); return; }
     }
+  }
+  /* Server perantara suara (TURN) dari Cloudflare Realtime, untuk pemain yang jaringannya memblokir sambungan langsung.
+     Kuncinya disimpan sebagai Secret di Cloudflare (TURN_KEY_ID dan TURN_KEY_API_TOKEN). Pemain hanya menerima sandi sementara. */
+  async turn(t) {
+    const { TURN_KEY_ID: id, TURN_KEY_API_TOKEN: kunci, TURN_API } = this.env; if (!id || !kunci) return null; if (this.ice && t < this.ice.sampai) return this.ice.v;
+    this.ice = { sampai: t + 30000, v: this.iceMinta ||= this.mintaTurn(TURN_API || 'https://rtc.live.cloudflare.com', id.trim(), kunci.trim()) }; const v = await this.iceMinta; this.iceMinta = null; this.ice = { sampai: t + (v ? 3 * 3600e3 : 30000), v }; return v;
+  }
+  async mintaTurn(asal, id, kunci) {
+    try {
+      const r = await fetch(`${asal}/v1/turn/keys/${encodeURIComponent(id)}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: 'Bearer ' + kunci, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 8 * 3600 }) }); if (!r.ok) { console.error('TURN ditolak Cloudflare', r.status); return null; }
+      const S = [(await r.json()).iceServers].flat().filter(q => objek(q) && q.username && q.credential), pilih = u => /:3478\?transport=udp|:80\?transport=tcp|:443\?transport=tcp/.test(u);   // UDP biasa, lalu TCP dan TLS untuk jaringan yang ketat
+      const v = S.map(q => { const U = [q.urls].flat(), P = U.filter(pilih); return { urls: P.length ? P : U.filter(u => !/:53(\?|$)/.test(u)), username: q.username, credential: q.credential }; }).filter(q => q.urls.length); return v.length ? v : null;
+    } catch (e) { console.error('TURN gagal dihubungi', e); return null; }
   }
   /* identitas diperiksa Supabase: token palsu tidak menghasilkan apa-apa */
   async halo(o, m) {

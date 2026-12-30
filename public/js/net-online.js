@@ -106,6 +106,8 @@
       }
     }
     /* berapa orang di ruang itu; -1 = belum ada */
+    /* server perantara suara; null = belum dipasang */
+    ice() { return this.minta({ a: 'ice' }); }
     cekRuang(r) { return this.minta({ a: 'cek', ruang: r }); }
     pindah(r, s) { if (!this.siap) return Promise.reject(new Error('belum tersambung')); this.s = s; try { if (r) sessionStorage.setItem('ntb.ruang', r); else sessionStorage.removeItem('ntb.ruang'); if (location.search) history.replaceState(null, '', location.pathname); } catch (e) { /* diblokir */ } return new Promise((ok, no) => { this.pindahOk = ok; setTimeout(() => no(new Error('server tidak menjawab')), 8000); this.lempar({ a: 'masuk', ruang: r || undefined, s }); }); }
     kirimFitur(m) { this.lempar({ a: 'f', m }); }

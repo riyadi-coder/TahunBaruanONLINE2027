@@ -13,8 +13,8 @@ NTB.config = {
     jarakPenuh: 70,       // sampai sejauh ini suara terdengar penuh
     jarakHabis: 280,      // lebih jauh dari ini tidak terdengar
     maksTersambung: 8,    // paling banyak tersambung ke sekian pemain terdekat
-    // STUN membantu pemain saling menemukan. Sebagian jaringan (sering di data seluler) juga butuh TURN, contoh:
-    // { urls: 'turn:ALAMAT:3478', username: 'NAMA', credential: 'SANDI' }
+    // STUN membantu pemain saling menemukan. Server perantara (TURN) untuk jaringan yang ketat dipasang lewat Secret di Cloudflare,
+    // lihat bagian 8 di PANDUAN-ONLINE.md.
     ice: [{ urls: 'stun:stun.l.google.com:19302' }],
     hanyaRelay: false     // true = semua suara lewat TURN, alamat IP pemain tidak saling terlihat (wajib ada TURN)
   },
