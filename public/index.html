@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#091127">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Nunggu Tahun Baru 2027 Bareng-Bareng</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23d8342b' d='M2 3h4v5H2z'/%3E%3Cpath fill='%23f4b62c' d='M2 5h4v1H2zM4 1h2v1H4z'/%3E%3Cpath fill='%23cbbfa6' d='M3 1h1v2H3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/font.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="layar" aria-label="Plaza tahun baru dengan papan hitung mundur"></canvas>
+<p id="srWaktu" class="sr" aria-live="off"></p>
+
+<!-- Masuk -->
+<main id="masuk" class="lapisan" hidden>
+  <section class="kotak kotak-masuk">
+    <h1>Nunggu Tahun Baru <b>2027</b> Bareng-Bareng</h1>
+    <p>Kumpul di plaza, cari petasan, lalu nyalakan bareng saat hitungan nol.</p>
+    <button id="bGoogle" class="btn merah">Masuk dengan Google</button>
+    <button id="bTamu" class="btn">Main sebagai tamu</button>
+    <p id="pesanMasuk" class="kecil" role="status"></p>
+  </section>
+</main>
+
+<!-- HUD -->
+<div id="hud" hidden>
+  <div class="kartu kiri-atas">
+    <canvas id="potret" width="26" height="24"></canvas>
+    <div><div id="hNama" class="nama"></div><div class="stok"><canvas id="ikStok" width="9" height="13"></canvas><b id="hStok">0</b> petasan <canvas id="ikKoin" width="12" height="12"></canvas><b id="hKoin">0</b> koin</div></div>
+  </div>
+  <nav id="menu" aria-label="Menu plaza">
+    <div class="grup"><button id="gTeman" class="btn mini ikon tombol-laci" aria-label="Teman dan mabar" title="Teman dan mabar" aria-expanded="false" aria-controls="lgTeman"></button><div id="lgTeman" class="laci"><b class="judul-laci">Teman dan mabar</b><button id="bTeman" class="btn mini">Teman <kbd>T</kbd><b id="lTeman" class="lencana" hidden></b></button><button id="bMabar" class="btn mini">Mabar <kbd>B</kbd></button><button id="bRoom" class="btn mini">Room privat <kbd>7</kbd></button><button id="bNgobrol" class="btn mini">Suara <kbd>O</kbd></button></div></div>
+    <div class="grup"><button id="gMisi" class="btn mini ikon tombol-laci" aria-label="Misi dan kendaraan" title="Misi dan kendaraan" aria-expanded="false" aria-controls="lgMisi"></button><div id="lgMisi" class="laci"><b class="judul-laci">Misi dan kendaraan</b><button id="bMisi" class="btn mini">Misi <kbd>Q</kbd><b id="lMisi" class="lencana" hidden></b></button><button id="bGarasi" class="btn mini">Garasi <kbd>V</kbd></button></div></div>
+    <div class="grup"><button id="gKreasi" class="btn mini ikon tombol-laci" aria-label="Foto dan harapan" title="Foto dan harapan" aria-expanded="false" aria-controls="lgKreasi"></button><div id="lgKreasi" class="laci"><b class="judul-laci">Foto dan harapan</b><button id="bFoto" class="btn mini">Foto <kbd>P</kbd></button><button id="bLampion" class="btn mini">Lampion <kbd>J</kbd></button><button id="bSpanduk" class="btn mini">Papan <kbd>K</kbd></button></div></div>
+  </nav>
+  <div class="kanan-atas">
+    <div class="kartu tipis"><i id="titik"></i><span id="hOnline"></span></div>
+    <button id="bMenu" class="btn mini">Menu<b id="lMenu" class="lencana" hidden>!</b></button>
+    <div id="ikonKanan">
+      <div class="grup"><button id="gSuara" class="btn mini ikon tombol-laci" aria-label="Musik dan volume" title="Musik dan volume" aria-expanded="false" aria-controls="lgSuara"></button><div id="lgSuara" class="laci"><b class="judul-laci">Musik dan volume</b><div id="panelSuara" class="kartu" role="group" aria-label="Volume" hidden>
+      <span>Musik</span><input id="vMusik" type="range" min="0" max="100" aria-label="Volume musik"><button id="mMusik" class="btn mini"></button>
+      <span>Efek</span><input id="vEfek" type="range" min="0" max="100" aria-label="Volume efek"><button id="mEfek" class="btn mini"></button>
+      <span>Orang</span><input id="vOrang" type="range" min="0" max="100" aria-label="Volume suara pemain lain"><span></span>
+      <div class="lagu"><span id="namaLagu"></span><div class="baris-tombol"><button id="bPilihLagu" class="btn mini">Pilih lagu sendiri</button><button id="bPutar" class="btn mini" hidden></button><button id="bBawaan" class="btn mini" hidden>Musik bawaan</button></div><input id="fLagu" type="file" accept="audio/*" hidden></div>
+    </div></div></div>
+      <button id="gSkor" class="btn mini ikon" aria-label="Papan skor" title="Papan skor (8)" aria-expanded="false" aria-controls="isiSkor"></button>
+      <div class="grup"><button id="gAtur" class="btn mini ikon tombol-laci" aria-label="Pengaturan" title="Pengaturan" aria-expanded="false" aria-controls="lgAtur"></button><div id="lgAtur" class="laci"><b class="judul-laci">Pengaturan</b><div id="waktu" role="group" aria-label="Tes waktu"></div><div id="cuaca" role="group" aria-label="Tes cuaca"></div><button id="bKado" class="btn mini">Tes kado</button><div id="barisAtas" class="baris"><button id="bMusik" class="btn mini ikon"></button><button id="bSuara" class="btn mini ikon" aria-label="Atur volume" title="Atur volume" aria-expanded="false" aria-controls="panelSuara"></button><button id="bSim" class="btn mini">Simulasi 2027</button><button id="bKeluar" class="btn mini">Keluar</button></div></div></div>
+    </div>
+    <div id="papanSkor"><div class="baris-skor"><button id="bSkor" class="btn mini" aria-expanded="false" aria-controls="isiSkor">Papan skor <kbd>8</kbd></button></div><div id="isiSkor" hidden></div></div>
+  </div>
+  <div id="bawah">
+    <button id="bChat" class="btn" aria-expanded="false" aria-controls="chat">Obrolan <kbd>Enter</kbd><b id="chatBaru" hidden></b></button>
+    <div id="stik" aria-label="Stik jalan"><i id="kepalaStik"></i></div>
+    <button id="bEmote" class="btn" aria-label="Emote" aria-expanded="false" aria-controls="emote"></button>
+    <button id="bKamera" class="btn" aria-label="Foto bareng"></button>
+    <div id="emote" role="group" aria-label="Emote"></div>
+    <div class="aksi">
+      <button id="bKarakter" class="btn">Karakter <kbd>C</kbd></button>
+      <button id="bGame" class="btn kuning">Mini Game <kbd>M</kbd></button>
+      <button id="bLompat" class="btn">Lompat</button>
+      <button id="bJenis" class="btn"></button>
+      <button id="bNyala" class="btn merah">Nyalakan <kbd>F</kbd></button>
+    </div>
+  </div>
+  <div id="konteks"><button id="bIkut" class="btn hijau" hidden>Ikut naik <kbd>I</kbd></button><button id="bMakan" class="btn kuning" hidden>Makan <kbd>X</kbd></button><button id="bKlakson" class="btn" hidden>Bel <kbd>R</kbd></button><button id="bBicara" class="btn hijau" hidden>Tahan untuk bicara <kbd>L</kbd></button></div>
+  <button id="bPulang" class="btn mini hijau" hidden>Kembali ke Plaza Publik</button>
+  <button id="bPapan" class="btn mini"></button>
+  <button id="jadwalKado" title="Jadwal Hujan Kado"></button>
+  <section id="chat" aria-label="Obrolan plaza" hidden>
+    <header><b>Obrolan plaza</b><button id="bTutupChat" class="btn mini">Tutup <kbd>Esc</kbd></button></header>
+    <ol id="logChat" tabindex="0" aria-label="Riwayat chat"></ol>
+    <form id="fChat"><input id="iChat" maxlength="60" autocomplete="off" placeholder="Tulis pesan" aria-label="Tulis pesan"><button class="btn merah">Kirim</button></form>
+  </section>
+  <p id="petunjuk"><span class="ket-pc">Jalan: <kbd>WASD</kbd> atau panah. Lompat: <kbd>Spasi</kbd>. Jajan: dekati pedagang lalu <kbd>E</kbd>, atau klik</span><span class="ket-hp">Geser lingkaran untuk jalan. Ketuk pedagang untuk jajan, ketuk pemain untuk berteman.</span></p>
+</div>
+
+<!-- Karakter -->
+<div id="mKarakter" class="lapisan gelap" role="dialog" aria-modal="true" aria-labelledby="jK" hidden>
+  <section class="kotak kotak-karakter">
+    <h2 id="jK">Dandani karaktermu</h2>
+    <div class="dua">
+      <div class="pratinjau">
+        <canvas id="cPra" width="26" height="36"></canvas>
+        <label>Nama <input id="iNama" maxlength="14" autocomplete="off"></label>
+        <button id="bAcak" class="btn">Acak</button>
+      </div>
+      <div>
+        <div id="tab" role="tablist" aria-label="Bagian karakter"></div>
+        <div id="opsi" role="tabpanel"></div>
+      </div>
+    </div>
+    <div class="kaki"><button id="bBatalK" class="btn">Batal</button><button id="bSimpan" class="btn merah">Simpan</button></div>
+  </section>
+</div>
+
+<!-- Mini game -->
+<div id="mGame" class="lapisan gelap" role="dialog" aria-modal="true" aria-labelledby="jG" hidden>
+  <section class="kotak kotak-game">
+    <div class="kepala"><h2 id="jG">Mini Game</h2><button id="bTutupG" class="btn mini">Tutup <kbd>Esc</kbd></button></div>
+    <div id="slotGame"></div>
+    <div id="arena" hidden><canvas id="cGame"></canvas><p id="ketGame" class="kecil"></p></div>
+    <div id="hasil" hidden><p id="hSkor"></p><p id="hHadiah" class="besar"></p><div class="kaki"><button id="bLagi" class="btn">Main lagi</button><button id="bBalik" class="btn merah">Kembali ke plaza</button></div></div>
+  </section>
+</div>
+<div id="undangan"></div>
+<div id="toast" role="status"></div>
+
+<script src="js/config.js"></script>
+<script src="js/util.js"></script>
+<script src="js/filter.js"></script>
+<script src="js/font.js"></script>
+<script src="js/bgm.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/fireworks.js"></script>
+<script src="js/panel.js"></script>
+<script src="js/hp.js"></script>
+<script src="js/petasan.js"></script>
+<script src="js/kendaraan.js"></script>
+<script src="js/jajanan.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/scene-ronda.js"></script>
+<script src="js/data-lokal.js"></script>
+<script src="js/fitur/catur-aturan.js"></script>
+<script src="js/fitur/meja-aturan.js"></script>
+<script src="js/fitur/aturan.js"></script>
+<script src="js/net-local.js"></script>
+<script src="js/net-online.js"></script>
+<script src="js/minigames/daftar.js"></script>
+<script src="js/minigames/tangkap.js"></script>
+<script src="js/minigames/terompet.js"></script>
+<script src="js/minigames/kejar.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/misi.js"></script>
+<script src="js/teman.js"></script>
+<script src="js/mabar.js"></script>
+<script src="js/mabar/karung.js"></script>
+<script src="js/mabar/petasan.js"></script>
+<script src="js/mabar/tambang.js"></script>
+<script src="js/aman.js"></script>
+<script src="js/suara-dekat.js"></script>
+<script src="js/musik-lokal.js"></script>
+<script src="js/plaza-ui.js"></script>
+<script src="js/menu-ikon.js"></script>
+<script src="js/fitur/inti.js"></script>
+<script src="js/fitur/cuaca.js"></script>
+<script src="js/fitur/meriam.js"></script>
+<script src="js/fitur/lampion.js"></script>
+<script src="js/fitur/spanduk.js"></script>
+<script src="js/fitur/telolet.js"></script>
+<script src="js/fitur/bakar.js"></script>
+<script src="js/fitur/kado.js"></script>
+<script src="js/fitur/skor.js"></script>
+<script src="js/fitur/foto.js"></script>
+<script src="js/fitur/ronda.js"></script>
+<script src="js/fitur/catur.js"></script>
+<script src="js/fitur/meja.js"></script>
+<script src="js/fitur/ular.js"></script>
+<script src="js/fitur/karambol.js"></script>
+<script src="js/fitur/booth.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  // Pengaturan Cloudflare. Yang perlu kamu isi hanya dua nilai di "vars".
+  "$schema": "https://developers.cloudflare.com/schemas/wrangler.json",
+  "name": "nunggu-2027",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-01",
+  "vars": {
+    // Supabase > Project Settings > API Keys / Data API. Kunci publishable (atau anon) memang boleh terlihat publik.
+    // JANGAN pernah menaruh kunci "secret" atau "service_role" di sini.
+    "SUPABASE_URL": "https://vioflydclynxcjkvfzjd.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_a-9H6fvwP470N-aFAqAPMw_oMnVcpB3"
+  },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/ws", "/konfig"] },
+  "durable_objects": { "bindings": [{ "name": "DUNIA", "class_name": "Dunia" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Dunia"] }],
+  "observability": { "enabled": true }
+}
